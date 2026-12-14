@@ -51,6 +51,8 @@ fi
 # Porcelain worktree listing (create-zudo-doc 9.1.4+, #4705): the plain
 # `worktree list` is space-separated, so a checkout path containing a space
 # would be cut short. A bare main worktree has no checkout to link into.
+# Docs symlinks and the docs-ja existence check use that main checkout
+# (create-zudo-doc 17, #4702), not the worktree this script was started in.
 WORKTREE_PORCELAIN="$(git -C "$ROOT_DIR" worktree list --porcelain)"
 REPO_ROOT=""
 MAIN_WORKTREE_IS_BARE="false"
@@ -64,7 +66,7 @@ done <<< "$WORKTREE_PORCELAIN"
 if [ "$MAIN_WORKTREE_IS_BARE" = "true" ] || [ -z "$REPO_ROOT" ]; then
   REPO_ROOT="$(git -C "$ROOT_DIR" rev-parse --show-toplevel)"
 fi
-DOCS_DIR="$ROOT_DIR/src/content/docs"
+DOCS_DIR="$REPO_ROOT/src/content/docs"
 
 if [ ! -d "$DOCS_DIR" ]; then
   echo "Error: Documentation directory not found at $DOCS_DIR"
@@ -116,9 +118,14 @@ wire_skill() {
   ensure_symlink "$skill_dir/docs" "$REPO_ROOT/src/content/docs"
   echo "  [$target] Created docs symlink -> $REPO_ROOT/src/content/docs"
 
-  if [ -d "$ROOT_DIR/src/content/docs-ja" ]; then
+  # Same tree the symlink targets. A linked worktree must not keep a docs-ja
+  # link after the main checkout loses the directory (#4702).
+  if [ -d "$REPO_ROOT/src/content/docs-ja" ]; then
     ensure_symlink "$skill_dir/docs-ja" "$REPO_ROOT/src/content/docs-ja"
     echo "  [$target] Created docs-ja symlink -> $REPO_ROOT/src/content/docs-ja"
+  elif [ -L "$skill_dir/docs-ja" ]; then
+    rm "$skill_dir/docs-ja"
+    echo "  [$target] Removed stale docs-ja symlink"
   fi
 
   if [ ! -f "$claude_skill_dir/SKILL.md" ]; then

@@ -1,29 +1,24 @@
 #!/usr/bin/env node
 // scripts/check-wrangler-pin.mjs
 //
-// Drift guard: keep the installed `wrangler` in lockstep with the wrangler
-// version @takazudo/zfb expects.
+// Drift guard for the wrangler pin.
 //
-// WHY THIS EXISTS (hidden cross-package contract — not recoverable from this
-// repo's code alone):
-//   zfb's `dev` / `preview` commands run a hard gate. zfb shells out to
-//   `pnpm exec wrangler --version` and refuses to start the local server
-//   unless that version EXACTLY equals a wrangler version pinned *inside the
-//   zfb binary* (its EXPECTED_WRANGLER_VERSION — see upstream
-//   crates/zfb-toolchain-pins). zfb bumps that expectation across releases
-//   (next.35 expected 4.72.0, next.36 expects 4.85.0), so a
-//   `pnpm up @takazudo/zfb` that forgets to re-pin `wrangler` in package.json
-//   silently breaks local `pnpm dev` / `pnpm preview`. Nothing else catches it:
-//   `pnpm build` has no wrangler gate, and CI never runs `zfb dev`/`preview`.
+// zfb 4.x–8.x gated `zfb preview` on an exact EXPECTED_WRANGLER_VERSION
+// embedded in the platform binary (next.36 / 4.6.0 expected 4.85.0). zfb 9
+// removed that gate and `ZFB_SKIP_WRANGLER_VERSION_CHECK`: adapter preview
+// serves packaged Build Output and does not run `wrangler dev`. The source
+// constant can still say 4.85.0 for internal fixtures without appearing in
+// the published binary.
 //
-// This guard extracts zfb's expected wrangler version from the installed
-// platform binary and asserts the installed wrangler matches it — the same
-// comparison zfb's gate makes, run cheaply without starting a server.
+// Two checks, in order:
+//   1. If the binary still embeds the old gate string, the installed wrangler
+//      must equal it (the historical exact-match contract).
+//   2. Otherwise, require the package.json pin to be an exact version and to
+//      match the installed wrangler. CI deploys with
+//      `npx wrangler@${devDependencies.wrangler}` and never asks zfb.
 //
-// Needs node_modules (resolves the zfb platform binary + the installed
-// wrangler) — run after `pnpm install`. Degrades gracefully: if it cannot
-// locate the binary or extract the expected version, it WARNS and PASSES
-// rather than blocking on an unknowable expectation.
+// Needs node_modules. If the platform binary cannot be located, warn and
+// pass — an unsupported OS is not a pin drift.
 
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -106,52 +101,101 @@ function readJson(path) {
   }
 }
 
+function installedWranglerVersion() {
+  return readJson(resolve(ROOT_DIR, "node_modules/wrangler/package.json"))?.version;
+}
+
+function declaredWranglerPin(rootPkg) {
+  return rootPkg.devDependencies?.wrangler ?? rootPkg.dependencies?.wrangler;
+}
+
+// CI reads the package.json pin and runs `npx wrangler@<pin>`. The pin has
+// to be exact, and the install has to match it, whether or not zfb still
+// gates preview.
+function checkDeclaredPin(rootPkg, linesBefore) {
+  const declaredPin = declaredWranglerPin(rootPkg);
+  const installed = installedWranglerVersion();
+  if (!declaredPin || !EXACT_VERSION_RE.test(declaredPin)) {
+    return fail([
+      ...linesBefore,
+      `package.json wrangler pin is \`${declaredPin ?? "(none)"}\`.`,
+      "CI deploys with `npx wrangler@<that pin>`, so the pin must be an exact version.",
+      "",
+      "Fix: set devDependencies.wrangler to an exact version and reinstall:",
+      "  pnpm add -D --save-exact wrangler@<version>",
+    ]);
+  }
+  if (!installed) {
+    return fail([
+      ...linesBefore,
+      `package.json pins wrangler \`${declaredPin}\`, but it is not installed.`,
+      "",
+      "Fix: reinstall:",
+      `  pnpm add -D --save-exact wrangler@${declaredPin}`,
+    ]);
+  }
+  if (installed !== declaredPin) {
+    return fail([
+      ...linesBefore,
+      `package.json pins wrangler \`${declaredPin}\`, but the installed version is \`${installed}\`.`,
+      "",
+      "Fix: reinstall the pinned version:",
+      `  pnpm add -D --save-exact wrangler@${declaredPin}`,
+    ]);
+  }
+  return { installed };
+}
+
+const EXACT_VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
+
 function main() {
   const rootPkg = readJson(resolve(ROOT_DIR, "package.json")) ?? {};
-  const declaredPin = rootPkg.devDependencies?.wrangler ?? rootPkg.dependencies?.wrangler;
+  const declaredPin = declaredWranglerPin(rootPkg);
 
   const zfbVersion = readJson(
     require.resolve("@takazudo/zfb/package.json", { paths: [ROOT_DIR] }),
   )?.version;
 
-  // Resolve zfb's expectation first. If we can't, skip (don't block).
   const { binPath, skip } = resolveZfbBinary();
   if (skip) return warnSkip(skip);
 
   const expected = extractExpectedWrangler(binPath);
-  if (!expected) {
-    return warnSkip("zfb's wrangler-gate error-string layout changed (extraction miss)");
+  if (expected) {
+    const installedWrangler = installedWranglerVersion();
+    if (!installedWrangler) {
+      return fail([
+        `zfb ${zfbVersion ?? "(unknown)"} requires wrangler \`${expected}\` for \`zfb preview\`,`,
+        "but no `wrangler` is installed in this project.",
+        "",
+        "Fix: add it as an exact devDependency and reinstall:",
+        `  pnpm add -D --save-exact wrangler@${expected}`,
+      ]);
+    }
+    if (installedWrangler !== expected || declaredPin !== expected) {
+      return fail([
+        `zfb ${zfbVersion ?? "(unknown)"} expects wrangler \`${expected}\`,`,
+        `but the installed wrangler is \`${installedWrangler}\` (package.json pin: \`${declaredPin ?? "(none)"}\`).`,
+        "",
+        "zfb's preview gate is an exact-match check, so local preview is currently broken.",
+        `Fix: pin the wrangler devDependency to \`${expected}\` (exact) and reinstall:`,
+        `  pnpm add -D --save-exact wrangler@${expected}`,
+      ]);
+    }
+    console.log(
+      `OK — wrangler pin in lockstep: installed \`${installedWrangler}\` matches the version zfb ${zfbVersion ?? "(unknown)"} expects.`,
+    );
+    return 0;
   }
 
-  // The gate compares the INSTALLED wrangler (`pnpm exec wrangler --version`),
-  // so that is the authoritative thing to verify.
-  const installedWrangler = readJson(
-    resolve(ROOT_DIR, "node_modules/wrangler/package.json"),
-  )?.version;
-
-  if (!installedWrangler) {
-    return fail([
-      `zfb ${zfbVersion ?? "(unknown)"} requires wrangler \`${expected}\` for \`zfb dev\`/\`preview\`,`,
-      "but no `wrangler` is installed in this project.",
-      "",
-      `Fix: add it as an exact devDependency and reinstall:`,
-      `  pnpm add -D --save-exact wrangler@${expected}`,
-    ]);
-  }
-
-  if (installedWrangler !== expected) {
-    return fail([
-      `zfb ${zfbVersion ?? "(unknown)"} expects wrangler \`${expected}\`,`,
-      `but the installed wrangler is \`${installedWrangler}\` (package.json pin: \`${declaredPin ?? "(none)"}\`).`,
-      "",
-      "zfb's `dev`/`preview` gate is an exact-match check, so local dev is currently broken.",
-      `Fix: pin the wrangler devDependency to \`${expected}\` (exact) and reinstall:`,
-      `  pnpm add -D --save-exact wrangler@${expected}`,
-    ]);
-  }
-
+  const ciPin = checkDeclaredPin(rootPkg, [
+    `zfb ${zfbVersion ?? "(unknown)"} does not embed a wrangler preview gate.`,
+    "Adapter preview serves packaged Build Output (cloudflare.config.ts).",
+    "The package.json pin is still the version CI deploys with.",
+    "",
+  ]);
+  if (typeof ciPin === "number") return ciPin;
   console.log(
-    `OK — wrangler pin in lockstep: installed \`${installedWrangler}\` matches the version zfb ${zfbVersion ?? "(unknown)"} expects.`,
+    `OK — zfb ${zfbVersion ?? "(unknown)"} has no wrangler preview gate. Installed wrangler \`${ciPin.installed}\` matches the CI deploy pin.`,
   );
   return 0;
 }

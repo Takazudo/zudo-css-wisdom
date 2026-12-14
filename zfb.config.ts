@@ -6,7 +6,7 @@ import { defaultTranslations } from "@takazudo/zudo-doc/i18n-defaults";
 // merges these fields over the package defaults, so only NON-default values are
 // set here. Nested objects (metaTags / footer / bodyFootUtilArea) replace the
 // default wholesale, so each is given in full. Theme pack follows the zudo-doc
-// 10 scaffold: `themePack` is omitted, which resolves to Graphite (the default
+// 17 scaffold: `themePack` is omitted, which resolves to Graphite (the default
 // pack; the slug `default` is only an alias for it). Classic is
 // `themePack: "classic"`. Do not set `themePacks` to both `default` and
 // `graphite` — that pair fails the build as a duplicate. Custom color schemes
@@ -85,9 +85,11 @@ The \`css-wisdom\` Claude Code skill indexes every CSS article. Once installed, 
     sidebarResizer: true,
     sidebarToggle: true,
     imageEnlarge: true,
-    claudeResources: {
-      claudeDir: ".claude",
-    },
+    // zudo-doc 14 removed `claudeResources`. `docSources` with the
+    // `claude-code` preset serves the same `.claude` tree. `mount` defaults
+    // to `id`, so the landing stays `/docs/claude/` and the header item's
+    // `categoryMatch: "claude"` still owns it.
+    docSources: [{ id: "claude", preset: "claude-code", root: ".claude" }],
     footer: {
       links: [
         {

@@ -55,7 +55,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -80,7 +80,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
           package-manager-cache: false
 
       - name: Check pin parity
@@ -106,7 +106,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
           package-manager-cache: false
 
       - name: Check category metadata
@@ -139,7 +139,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -170,7 +170,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Check MDX formatting
         run: pnpm format:md:check
@@ -195,7 +195,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -205,10 +205,10 @@ jobs:
       - name: Run link checker regression tests
         run: pnpm test:links
 
-      # Backstop for the local b4push gate: catch a zfb bump that left the
-      # wrangler pin stale (would silently break local `zfb dev`/`preview`).
-      # Needs node_modules, so it rides the typecheck job rather than the
-      # pure-Node pin-parity job.
+      # zfb 9 removed the preview wrangler-version gate. This check still
+      # fails when the binary embeds a version the install does not match,
+      # and otherwise requires the package.json pin to equal the installed
+      # wrangler (CI deploys with that exact version). Needs node_modules.
       - name: Check wrangler pin parity
         run: pnpm check:wrangler-pin
 
@@ -239,7 +239,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -285,7 +285,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install deps (no scripts)
         run: pnpm install --frozen-lockfile --ignore-scripts
@@ -323,7 +323,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -360,7 +360,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26
           package-manager-cache: false
 
       - name: Download site build output

@@ -6,12 +6,12 @@ CSS best practices documentation site, built with zudo-doc (zfb stack, MDX, zudo
 
 ## Commands
 
-Package manager: **pnpm** (Node.js 24, >=24 <25).
+Package manager: **pnpm** (Node.js 26, >=26.13.1).
 
 ```bash
 pnpm dev              # Dev server → http://localhost:8811/
 pnpm build            # Production build → dist/
-pnpm preview          # Preview built site
+pnpm preview          # Package dist/ and preview it (run pnpm build first)
 pnpm check            # Type checking (tsc + collections)
 pnpm b4push           # Pre-push validation (typecheck + build + link check)
 ```
@@ -203,7 +203,7 @@ Adding a new header nav item requires editing `zfb.config.ts`.
 
 ## Design Token System
 
-Theming follows the zudo-doc 10 scaffold default. `themePack` is omitted in `zfb.config.ts`, which resolves to **Graphite** (`@takazudo/zudo-doc@^10.0.0`). The slug `default` is an alias for Graphite; Classic is `themePack: "classic"`. This repo does not configure a custom palette, color scheme, or `themePacks` list; tokens ship from `@takazudo/zudo-doc/theme.css` plus the Graphite pack stylesheet. See the `zfb.config.ts` file-header comment for why the earlier custom color schemes + webfonts were dropped.
+Theming follows the zudo-doc 17 scaffold default. `themePack` is omitted in `zfb.config.ts`, which resolves to **Graphite** (`@takazudo/zudo-doc@^17.0.1`). The slug `default` is an alias for Graphite; Classic is `themePack: "classic"`. This repo does not configure a custom palette, color scheme, or `themePacks` list; tokens ship from `@takazudo/zudo-doc/theme.css` plus the Graphite pack stylesheet. See the `zfb.config.ts` file-header comment for why the earlier custom color schemes + webfonts were dropped.
 
 ### Color Rules
 
@@ -236,8 +236,8 @@ After editing or creating an English doc, translate the Japanese counterpart usi
 ## Site Config
 
 - Base path: `/` (root, no sub-path prefix)
-- Hosting: **Cloudflare Workers static assets** (config in `wrangler.toml`)
-- Build/site config: `zfb.config.ts` (`siteUrl` host MUST match the `wrangler.toml` custom-domain route)
+- Hosting: **Cloudflare Workers static assets**. `wrangler.toml` is what CI deploys with (`wrangler deploy` / `versions upload`). `cloudflare.config.ts` is what `zfb preview` reads: zfb 9 serves packaged Build Output and no longer runs `wrangler dev`. Keep the worker name, compatibility date, assets, custom domain, `workers_dev`, and `preview_urls` aligned in both files.
+- Build/site config: `zfb.config.ts` (`siteUrl` host MUST match the custom domain in both Cloudflare configs)
 
 ## CI/CD
 
