@@ -1,0 +1,150 @@
+---
+title: Japanese Punctuation Trimming with text-spacing-trim
+sidebar_label: Japanese punctuation trimming
+sidebar_position: 7
+description: Align opening brackets with Japanese headings and body text from your CSS reset.
+---
+
+## The Problem
+
+Set **【テスト記事】サブタイトルの表示確認** above a subtitle that starts with a kanji. Even with identical left edges, the heading looks indented. In many Japanese fonts, the full-width opening bracket uses a one-em cell with about half an em of blank space before the ink. At 40px that leaves about 20px. Look for the same effect with 「, 『 and （.
+
+## The Solution
+
+When building a Japanese website from scratch or maintaining a CSS reset, consider this default for ordinary interfaces.
+
+```css
+html:lang(ja) {
+  text-spacing-trim: trim-start;
+}
+
+html:lang(ja) :where(pre, code, kbd, samp) {
+  text-spacing-trim: space-all;
+}
+```
+
+The first rule matches a Japanese root, including `ja-JP`. The property inherits, so headings and paragraphs share the setting. The optional second rule preserves full punctuation widths in code and preformatted text. Adapt the exceptions to your typography policy.
+
+A descendant with `lang="en"` still inherits the value. To give an English article its own punctuation policy, reset it at the boundary.
+
+```css
+html:lang(ja) article:lang(en) {
+  text-spacing-trim: normal;
+}
+```
+
+Follow the blue guide down to the subtitle. Compare both the opening mark and the position of テ.
+
+<CssPreview
+  title="Heading alignment with normal and trim-start"
+  height={420}
+  html={`
+    <div class="heading-demo" lang="ja">
+      <section class="heading-demo__normal">
+        <b>normal</b>
+        <h2>【テスト記事】サブタイトルの表示確認</h2>
+        <strong>表示例と確認方法</strong>
+        <p>本文の行頭と見出しの位置を比べます。</p>
+      </section>
+      <section class="heading-demo__trim">
+        <b>trim-start</b>
+        <h2>【テスト記事】サブタイトルの表示確認</h2>
+        <strong>表示例と確認方法</strong>
+        <p>本文の行頭と見出しの位置を比べます。</p>
+      </section>
+    </div>
+  `}
+  css={`
+    .heading-demo {
+      font-family: system-ui, sans-serif;
+      line-height: 1.5;
+      border-inline-start: 2px solid hsl(210, 85%, 50%);
+      display: grid;
+      gap: 1rem;
+    }
+    .heading-demo__normal { text-spacing-trim: normal; }
+    .heading-demo__trim { text-spacing-trim: trim-start; }
+    .heading-demo h2 {
+      font-size: clamp(1.6rem, 6vw, 2.5rem);
+      line-height: 1.25;
+      margin: 0;
+    }
+    .heading-demo p { margin: 0; }
+  `}
+/>
+
+## Which lines change?
+
+| Value | First line and after forced breaks | After automatic wrapping | Adjacent punctuation |
+| --- | --- | --- | --- |
+| `normal` (initial) | Full | Full | Kern eligible pairs |
+| `trim-start` | Trim | Trim | Kern eligible pairs |
+| `space-first` | Full | Trim | Kern eligible pairs |
+| `space-all` | Full | Full | Keep full widths |
+
+The two line-start columns describe opening marks. The browser can already tighten adjacent punctuation such as 」「 under `normal`. Compare 【 on the first line, 「 after the soft wrap and the gap between the two quotations. Try the mobile preset to stack the samples.
+
+<CssPreview
+  title="Opening marks and adjacent quotation marks"
+  height={440}
+  html={`
+    <div class="quotes" lang="ja">
+      <section class="quotes__normal">
+        <b>normal</b>
+        <p>【特集】今日のおすすめは「春」「夏」の二冊です。</p>
+      </section>
+      <section class="quotes__trim-start">
+        <b>trim-start</b>
+        <p>【特集】今日のおすすめは「春」「夏」の二冊です。</p>
+      </section>
+      <section class="quotes__space-first">
+        <b>space-first</b>
+        <p>【特集】今日のおすすめは「春」「夏」の二冊です。</p>
+      </section>
+      <section class="quotes__space-all">
+        <b>space-all</b>
+        <p>【特集】今日のおすすめは「春」「夏」の二冊です。</p>
+      </section>
+    </div>
+  `}
+  css={`
+    .quotes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(12em + 2px)), 1fr));
+      gap: 1rem;
+      font-family: system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    .quotes p {
+      margin: 0;
+      max-inline-size: 12em;
+      border-inline-start: 2px solid hsl(210, 85%, 50%);
+      box-sizing: content-box;
+    }
+    .quotes__normal { text-spacing-trim: normal; }
+    .quotes__trim-start { text-spacing-trim: trim-start; }
+    .quotes__space-first { text-spacing-trim: space-first; }
+    .quotes__space-all { text-spacing-trim: space-all; }
+  `}
+/>
+
+## Check the font and browser
+
+If the samples look alike, check the browser and the [Japanese font stack](../fonts/japanese-font-family.mdx). Chrome and Edge support `trim-start` from version 123. Firefox and Safari currently lack support. Browsers that ignore the declaration keep their usual spacing. Leave room for different line breaks and block heights.
+
+Look for OpenType `halt` (alternate half widths) or `chws` (contextual half-width spacing). Without either, trimming can be disabled. Explicit `palt` (proportional alternate widths) or `halt` settings can change widths throughout a run and interfere with contextual trimming. Compare with those settings removed, including while fallback fonts are visible.
+
+## When to Use
+
+Use `trim-start` for flush headings, cards and article lists. CSS responds to each line break, so you usually need no negative margins, JavaScript to detect the first character or edits to the source text.
+
+- For literary composition, decide whether to retain the opening space with `space-first`. Use `text-indent` for intentional indentation.
+- For code or fixed character grids, consider `space-all` and verify the font metrics.
+- Use `hanging-punctuation` to let marks extend beyond the line edge, `text-box-trim` to trim block-axis space around text, and `text-autospace` to adjust spacing between scripts.
+
+## References
+
+- [MDN on text-spacing-trim](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/text-spacing-trim)
+- [CSS Text Level 4](https://www.w3.org/TR/css-text-4/#text-spacing-trim-property)
+- [W3C on inline spacing](https://www.w3.org/International/articles/styling/inline-space)
+- [Can I use trim-start?](https://caniuse.com/mdn-css_properties_text-spacing-trim_trim-start)

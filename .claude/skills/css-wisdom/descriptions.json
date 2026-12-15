@@ -88,6 +88,7 @@
   "states-and-transitions/hover-focus-active-states.mdx": "Touch-safe hover, focus-visible, distinct states",
   "states-and-transitions/transition-best-practices.mdx": "Compositor-friendly properties, allow-discrete",
   "states-and-transitions/view-transitions.mdx": "Animated page/state transitions with View Transitions API",
+  "text-control/japanese-punctuation-trimming.mdx": "Japanese CSS reset, Japanese typography defaults, CJK punctuation, text-spacing-trim: trim-start, opening brackets, heading alignment, 日本語, 約物, 行頭, 括弧, リセットCSS",
   "text-control/long-url-and-path-wrapping.mdx": "Delimiter-aware wrapping for long URLs/paths via <wbr> injection instead of word-break: break-all or overflow-wrap: anywhere",
   "text-control/prose-heading-spacing.mdx": "Consecutive heading spacing fix, flow utility, heading + * reset, :has() approach",
   "text-control/float-and-flow-spacing.mdx": "Flow/owl spacing vs floats: equalise leads, never zero the follower, floats do not margin-collapse",
