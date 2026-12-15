@@ -1,0 +1,150 @@
+---
+title: 日本語の行頭約物のアキを詰める text-spacing-trim
+sidebar_label: 日本語の行頭約物のアキ
+sidebar_position: 7
+description: リセット CSS で始め括弧のアキを詰め、日本語の見出しと本文の行頭を揃えます。
+---
+
+## 問題
+
+**【テスト記事】サブタイトルの表示確認** という見出しの下に、漢字で始まるサブタイトルを置いてみましょう。左端を揃えても、見出しだけが字下げされて見えます。多くの日本語フォントでは、全角の始め括弧は 1em の幅を占め、その左側に約 0.5em のアキがあります。文字サイズが 40px なら約 20px です。`「`、`『`、`（` でも同じ現象が起こります。
+
+## 解決方法
+
+日本語サイトを一から作るときやリセット CSS を見直すときは、一般的な UI の既定値として次の指定を検討しましょう。
+
+```css
+html:lang(ja) {
+  text-spacing-trim: trim-start;
+}
+
+html:lang(ja) :where(pre, code, kbd, samp) {
+  text-spacing-trim: space-all;
+}
+```
+
+最初のルールは、ルート要素の言語が `ja-JP` などの日本語の場合に適用されます。プロパティの値は見出しや段落にも継承されます。2 つ目のルールは、コードや整形済みテキストで約物の全角幅を保つための任意の指定です。サイトの組版方針に合わせて対象を調整してください。
+
+子孫要素に `lang="en"` を指定しても、値は継承されます。英語の記事で約物の扱いを変えるには、記事の先頭で指定を上書きします。
+
+```css
+html:lang(ja) article:lang(en) {
+  text-spacing-trim: normal;
+}
+```
+
+青い補助線に沿ってサブタイトルまで目を移し、始め括弧とその次の「テ」の位置をそれぞれ比べてください。
+
+<CssPreview
+  title="normal と trim-start で見出しの行頭を比較"
+  height={420}
+  html={`
+    <div class="heading-demo" lang="ja">
+      <section class="heading-demo__normal">
+        <b>normal</b>
+        <h2>【テスト記事】サブタイトルの表示確認</h2>
+        <strong>表示例と確認方法</strong>
+        <p>本文の行頭と見出しの位置を比べます。</p>
+      </section>
+      <section class="heading-demo__trim">
+        <b>trim-start</b>
+        <h2>【テスト記事】サブタイトルの表示確認</h2>
+        <strong>表示例と確認方法</strong>
+        <p>本文の行頭と見出しの位置を比べます。</p>
+      </section>
+    </div>
+  `}
+  css={`
+    .heading-demo {
+      font-family: system-ui, sans-serif;
+      line-height: 1.5;
+      border-inline-start: 2px solid hsl(210, 85%, 50%);
+      display: grid;
+      gap: 1rem;
+    }
+    .heading-demo__normal { text-spacing-trim: normal; }
+    .heading-demo__trim { text-spacing-trim: trim-start; }
+    .heading-demo h2 {
+      font-size: clamp(1.6rem, 6vw, 2.5rem);
+      line-height: 1.25;
+      margin: 0;
+    }
+    .heading-demo p { margin: 0; }
+  `}
+/>
+
+## どの行のアキが変わるか
+
+| 値 | 先頭行と強制改行の直後 | 自動折り返しの直後 | 連続する約物 |
+| --- | --- | --- | --- |
+| `normal`（初期値） | 全角 | 全角 | 対象の組み合わせを詰める |
+| `trim-start` | 詰める | 詰める | 対象の組み合わせを詰める |
+| `space-first` | 全角 | 詰める | 対象の組み合わせを詰める |
+| `space-all` | 全角 | 全角 | 全角のまま |
+
+表の 2 列目と 3 列目は行頭の始め括弧の扱いです。`」「` のように約物が連続すると、ブラウザは `normal` でもカーニング（kerning）でアキを詰めます。先頭行の `【`、折り返した行の `「`、2 つの引用の間のアキを比べてみましょう。モバイル表示に切り替えると、例が縦に並びます。
+
+<CssPreview
+  title="行頭の始め括弧と連続するかぎ括弧"
+  height={440}
+  html={`
+    <div class="quotes" lang="ja">
+      <section class="quotes__normal">
+        <b>normal</b>
+        <p>【特集】今日のおすすめは「春」「夏」の二冊です。</p>
+      </section>
+      <section class="quotes__trim-start">
+        <b>trim-start</b>
+        <p>【特集】今日のおすすめは「春」「夏」の二冊です。</p>
+      </section>
+      <section class="quotes__space-first">
+        <b>space-first</b>
+        <p>【特集】今日のおすすめは「春」「夏」の二冊です。</p>
+      </section>
+      <section class="quotes__space-all">
+        <b>space-all</b>
+        <p>【特集】今日のおすすめは「春」「夏」の二冊です。</p>
+      </section>
+    </div>
+  `}
+  css={`
+    .quotes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(12em + 2px)), 1fr));
+      gap: 1rem;
+      font-family: system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    .quotes p {
+      margin: 0;
+      max-inline-size: 12em;
+      border-inline-start: 2px solid hsl(210, 85%, 50%);
+      box-sizing: content-box;
+    }
+    .quotes__normal { text-spacing-trim: normal; }
+    .quotes__trim-start { text-spacing-trim: trim-start; }
+    .quotes__space-first { text-spacing-trim: space-first; }
+    .quotes__space-all { text-spacing-trim: space-all; }
+  `}
+/>
+
+## フォントとブラウザの確認
+
+違いが見えない場合は、ブラウザと[日本語のフォント指定](../fonts/japanese-font-family.mdx)を確認してください。Chrome と Edge はバージョン 123 から `trim-start` に対応しています。Firefox と Safari は現在未対応です。非対応のブラウザは宣言を無視するため、通常のアキが残ります。折り返し位置やブロックの高さが変わってもよいように設計しましょう。
+
+フォントの OpenType 機能に `halt`（半角幅への切り替え）または `chws`（前後の文字に応じた半角幅への調整）があるか確認します。両方ともない場合、アキの調整が無効になることがあります。`palt`（プロポーショナル幅への切り替え）や `halt` を明示的に指定すると、文字列全体の字幅が変わり、前後の文字に応じた調整に影響する場合があります。指定を外した状態と比べ、代替フォントの表示中も確認しましょう。
+
+## 使い分け
+
+見出しやカード、記事一覧の行頭を揃えるには `trim-start` が適しています。CSS が折り返しに応じて調整するため、通常は負の margin を指定したり、JavaScript で先頭の文字を判定したり、原文を書き換えたりする必要はありません。
+
+- 文芸作品の組版では、`space-first` で段落の先頭のアキを残すか検討しましょう。意図的な字下げには `text-indent` を使います。
+- コードや固定の文字グリッドには `space-all` を検討し、フォントの字幅を確認しましょう。
+- 約物を行の外に出すには `hanging-punctuation`、文字の周囲のブロック軸方向の余白を詰めるには `text-box-trim`、異なる文字種の間のアキを調整するには `text-autospace` を使います。
+
+## 参考リンク
+
+- [MDN の text-spacing-trim 解説](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/text-spacing-trim)
+- [CSS Text Level 4](https://www.w3.org/TR/css-text-4/#text-spacing-trim-property)
+- [W3C によるインライン方向のアキの解説](https://www.w3.org/International/articles/styling/inline-space)
+- [Can I use の trim-start 対応表](https://caniuse.com/mdn-css_properties_text-spacing-trim_trim-start)
