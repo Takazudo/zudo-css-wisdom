@@ -23,6 +23,9 @@ const OUTPUT_PATH = join(ROOT, ".claude/skills/css-wisdom/SKILL.md");
 
 const SKIP_CATEGORIES = new Set([
   "overview",
+  // docSources claude-code mount (zudo-doc 14+). The older directory names
+  // stay listed so a leftover local tree is not indexed into css-wisdom.
+  "claude",
   "claude-agents",
   "claude-md",
   "claude-skills",

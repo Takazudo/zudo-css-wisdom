@@ -6,7 +6,7 @@
   "darkScheme": "Default Dark",
   "defaultMode": "dark",
   "respectPrefersColorScheme": true,
-  "features": ["search","sidebarFilter","imageEnlarge","i18n","claudeResources","sidebarResizer","sidebarToggle","docHistory","bodyFootUtil","llmsTxt","skillSymlinker","footerNavGroup","footerCopyright"],
+  "features": ["search","sidebarFilter","imageEnlarge","i18n","claudeCodeDocs","sidebarResizer","sidebarToggle","docHistory","bodyFootUtil","llmsTxt","skillSymlinker","footerNavGroup","footerCopyright"],
   "cjkFriendly": true,
   "packageManager": "pnpm",
   "headerRightItems": [
