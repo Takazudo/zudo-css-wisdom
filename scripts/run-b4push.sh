@@ -83,18 +83,7 @@ else
   fail "Pin parity check"
 fi
 
-# ── Step 5: Wrangler pin check ────────────────────────
-# Requires node_modules (reads the zfb platform binary's embedded
-# EXPECTED_WRANGLER_VERSION). Catches a zfb bump that left the wrangler
-# pin stale, which would silently break local `zfb dev`/`preview`.
-step "Wrangler pin check (check:wrangler-pin)"
-if (cd "$ROOT_DIR" && pnpm check:wrangler-pin); then
-  pass "Wrangler pin check passed"
-else
-  fail "Wrangler pin check"
-fi
-
-# ── Step 6: Type checking ─────────────────────────────
+# ── Step 5: Type checking ─────────────────────────────
 step "Type checking (zfb check)"
 if (cd "$ROOT_DIR" && pnpm check); then
   pass "Type checking passed"
@@ -102,7 +91,7 @@ else
   fail "Type checking"
 fi
 
-# ── Step 7: Build ─────────────────────────────────────
+# ── Step 6: Build ─────────────────────────────────────
 step "Build (zfb build)"
 if (cd "$ROOT_DIR" && pnpm build); then
   pass "Build passed"
@@ -110,7 +99,7 @@ else
   fail "Build"
 fi
 
-# ── Step 8: HTML validation ───────────────────────────
+# ── Step 7: HTML validation ───────────────────────────
 step "HTML validation (html-validate)"
 if [[ "${B4PUSH_SKIP_HTML_VALIDATE:-}" == "1" ]]; then
   skip "HTML validation (B4PUSH_SKIP_HTML_VALIDATE=1)"
@@ -122,7 +111,7 @@ else
   fi
 fi
 
-# ── Step 9: Link check ───────────────────────────────
+# ── Step 8: Link check ───────────────────────────────
 step "Link check (check:links)"
 if [[ "${B4PUSH_SKIP_LINK_CHECK:-}" == "1" ]]; then
   skip "Link check (B4PUSH_SKIP_LINK_CHECK=1)"
@@ -146,7 +135,7 @@ else
 fi
 # --- redirect coverage (#200) ---
 # Every pre-migration URL from the Flat Category Restructure (epic #196) must
-# still resolve via public/_redirects. Needs dist/ from Step 7's build.
+# still resolve via public/_redirects. Needs dist/ from Step 6's build.
 step "Redirect coverage check (check:redirects)"
 if (cd "$ROOT_DIR" && pnpm check:redirects); then
   pass "Redirect coverage check passed"

@@ -236,15 +236,15 @@ After editing or creating an English doc, translate the Japanese counterpart usi
 ## Site Config
 
 - Base path: `/` (root, no sub-path prefix)
-- Hosting: **Cloudflare Workers static assets**. `wrangler.toml` is what CI deploys with (`wrangler deploy` / `versions upload`). `cloudflare.config.ts` is what `zfb preview` reads: zfb 9 serves packaged Build Output and no longer runs `wrangler dev`. Keep the worker name, compatibility date, assets, custom domain, `workers_dev`, and `preview_urls` aligned in both files.
-- Build/site config: `zfb.config.ts` (`siteUrl` host MUST match the custom domain in both Cloudflare configs)
+- Hosting: **Cloudflare Workers static assets**. CI packages the build with `zfb-adapter-cloudflare package` and deploys with the `cf` CLI (`cf deploy --prebuilt --mode production`; PR previews via `cf workers versions create --preview-alias`). `cloudflare.config.ts` holds the worker name, compatibility date, assets, `workersDev`, `previewUrls`, and the production custom domain. zfb 9 serves packaged Build Output and does not run Wrangler.
+- Build/site config: `zfb.config.ts` (`siteUrl` host MUST match the production custom domain in `cloudflare.config.ts`)
 
 ## CI/CD
 
 Workflows live in `.github/workflows/`:
 
 - **`pr-checks.yml`** — typecheck + build + a Cloudflare Workers preview URL posted as a PR comment
-- **`main-deploy.yml`** — build + deploy to Cloudflare Workers static assets production, an automated cutover step (enables the workers.dev subdomain + attaches the `zudo-css-wisdom.takazudomodular.com` custom domain via the CF API), then an IFTTT notification
+- **`main-deploy.yml`** — build + `cf deploy --prebuilt --mode production` to Cloudflare Workers static assets, then an IFTTT notification. Production `workersDev`, `previewUrls`, and the custom domain come from `cloudflare.config.ts`
 - Secrets: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (needs **Workers: Edit**, plus **Zone: Edit** on `takazudomodular.com` for the custom-domain attach), `IFTTT_PROD_NOTIFY`
 - See `CUTOVER.md` for the production cutover runbook and manual fallbacks
 

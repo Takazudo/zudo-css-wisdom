@@ -1,24 +1,27 @@
-// zfb 9 adapter preview reads this file and serves packaged Build Output
-// from .cloudflare/output/v1/. It does not read wrangler.toml and it does
-// not run `wrangler dev`.
-//
-// CI still deploys with wrangler.toml (`wrangler deploy` / `versions upload`).
-// Keep the worker name, compatibility date, assets, custom domain,
-// workers_dev, and preview_urls aligned in both files. siteUrl in
-// zfb.config.ts must use the same host.
 import { bindings, defineConfig } from "cf/config";
 import * as entrypoint from "./dist/_worker.js" with { type: "cf-worker" };
 
-export default defineConfig({
+// zfb 9 adapter preview and deploy read this file instead of wrangler.toml.
+// Converted from the previous Wrangler config (name, compatibility date,
+// nodejs_compat, ASSETS binding, 404-page, workers.dev, preview URLs, and the
+// production custom domain).
+//
+// workersDev enables the public *.workers.dev subdomain. Preview-alias URLs
+// only route when it is on; with it off, Cloudflare still prints the alias at
+// upload time and the edge then rejects it with error 1042. previewUrls is
+// the matching flag for version-preview hostnames (`cf workers versions
+// create --preview-alias`). Production is also served on the custom domain
+// below. Enabling workers.dev exposes the public docs on workers.dev as well.
+export default defineConfig(({ mode }) => ({
   worker: {
     name: "zudo-css-wisdom",
     entrypoint,
     compatibilityDate: "2024-12-01",
     compatibilityFlags: ["nodejs_compat"],
-    env: { ASSETS: bindings.assets() },
-    assets: { notFoundHandling: "404-page", runWorkerFirst: false },
     workersDev: true,
     previewUrls: true,
-    domains: ["zudo-css-wisdom.takazudomodular.com"],
+    env: { ASSETS: bindings.assets() },
+    assets: { notFoundHandling: "404-page", runWorkerFirst: false },
+    domains: mode === "production" ? ["zudo-css-wisdom.takazudomodular.com"] : [],
   },
-});
+}));

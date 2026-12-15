@@ -14,7 +14,6 @@
     "check:category-meta": "node scripts/check-category-meta.mjs",
     "check:nav-labels": "node scripts/check-nav-labels.mjs",
     "check:pin-parity": "node scripts/check-pin-parity.mjs",
-    "check:wrangler-pin": "node scripts/check-wrangler-pin.mjs",
     "check:template-drift": "bash scripts/check-template-drift.sh",
     "test:links": "node --test scripts/check-links.test.mjs",
     "check:links": "node scripts/check-links.js --strict-broken --allowlist=.check-links-allowlist",
@@ -46,8 +45,7 @@
     "cf": "1.1.0",
     "lefthook": "^1.11.0",
     "pagefind": "^1.4.0",
-    "typescript": "^5.9.0",
-    "wrangler": "4.85.0"
+    "typescript": "^5.9.0"
   },
   "engines": {
     "node": ">=26.13.1"
