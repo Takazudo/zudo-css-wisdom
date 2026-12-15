@@ -118,6 +118,10 @@ jobs:
           retention-days: 1
           if-no-files-found: error
           overwrite: true
+          # package reads dist/.zfb-cloudflare-modules.json. upload-artifact
+          # omits dotfiles unless this is set.
+          # workaround for https://github.com/Takazudo/zudo-front-builder/issues/5061
+          include-hidden-files: true
 
   # ---------------------------------------------------------------------------
   # Job: HTML validate
@@ -207,17 +211,25 @@ jobs:
     name: Deploy to Cloudflare Workers
     needs: [build-site, html-validate, build-history, check-nav-labels]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
+        with:
+          dest: ~/setup-pnpm-${{ github.job }}
 
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 26
           package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Download site build output
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -233,104 +245,20 @@ jobs:
 
       - name: Prepare deploy directory
         run: |
-          # Merge doc history JSONs into dist/doc-history/
+          # Merge doc history JSONs into dist/doc-history/, then package the
+          # Cloudflare Build Output. zfb 9 serves that directory with `cf`.
           if [ -d doc-history-out ] && [ "$(ls -A doc-history-out 2>/dev/null)" ]; then
             mkdir -p dist/doc-history
             cp -r doc-history-out/. dist/doc-history/
           fi
-          # Exclude _worker.js and _zfb_inner.mjs from the public asset directory
-          # so they are not served as downloadable files (wrangler.toml documents this).
-          printf '%s\n' '_worker.js' '_zfb_inner.mjs' > dist/.assetsignore
+          pnpm exec zfb-adapter-cloudflare package --mode production
 
       - name: Deploy to Cloudflare Workers (production)
-        # No node_modules in this job (dist-cache restore only) — npx, but
-        # pinned to the package.json devDependency version so production
-        # deploys use the wrangler the check:wrangler-pin gate validates.
-        run: |
-          WRANGLER_VERSION=$(node -p "require('./package.json').devDependencies.wrangler")
-          npx "wrangler@${WRANGLER_VERSION}" deploy
+        run: pnpm exec cf deploy --prebuilt --mode production
         env:
           # CLOUDFLARE_API_TOKEN requires Workers: Edit scope (NOT Pages: Edit)
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      # -----------------------------------------------------------------------
-      # Cutover: enable workers.dev subdomain + attach custom domain
-      # -----------------------------------------------------------------------
-      # Idempotent — safe to run on every deploy. Already-exists / known
-      # idempotent CF error codes are treated as success. Auth/scope errors
-      # emit a warning but NEVER fail the job (the worker is already deployed;
-      # domain wiring can be completed manually).
-      #
-      # Token scope requirements:
-      #   workers.dev subdomain  → Workers: Edit on the account
-      #   custom domain attach   → Workers: Edit + Zone: Edit on takazudomodular.com
-      # If the token lacks Zone: Edit, the domains POST returns a permission
-      # error; that is caught and emitted as ::warning:: so the deploy still
-      # succeeds. Attach the custom domain manually in the CF dashboard if needed.
-      - name: Cutover — enable workers.dev subdomain and attach custom domain
-        # Secrets are not accessible in `if:` expressions (they resolve to empty
-        # string for security), so we gate inside the run script via env vars instead.
-        # continue-on-error keeps the deploy green even if domain wiring fails.
-        continue-on-error: true
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::warning::Cutover skipped — CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID not set."
-            exit 0
-          fi
-
-          # ── 1. Enable workers.dev subdomain ────────────────────────────────
-          SUBDOMAIN_RESP=$(curl -s --max-time 15 \
-            -X POST \
-            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/zudo-css-wisdom/subdomain" \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d '{"enabled":true}')
-
-          # jq is preinstalled on ubuntu-latest runners
-          SUBDOMAIN_SUCCESS=$(echo "$SUBDOMAIN_RESP" | jq -r '.success // false')
-          SUBDOMAIN_ERR_CODES=$(echo "$SUBDOMAIN_RESP" | jq -r '[.errors[]?.code] | join(",")' 2>/dev/null || echo "")
-
-          if [ "$SUBDOMAIN_SUCCESS" = "true" ]; then
-            echo "workers.dev subdomain enabled."
-          else
-            # Code 10056 = subdomain already enabled (idempotent)
-            if echo "$SUBDOMAIN_ERR_CODES" | grep -qE '(^|,)10056(,|$)'; then
-              echo "workers.dev subdomain already enabled (idempotent, ok)."
-            else
-              echo "::warning::workers.dev subdomain enable failed (may need manual setup). codes=${SUBDOMAIN_ERR_CODES} resp=${SUBDOMAIN_RESP}"
-            fi
-          fi
-
-          # ── 2. Attach custom domain ─────────────────────────────────────────
-          # Requires Zone: Edit on takazudomodular.com in addition to Workers: Edit.
-          # If the token lacks Zone: Edit, CF returns a permission error; we warn
-          # and continue — the worker is deployed, the domain can be attached
-          # manually in the CF dashboard (Workers > your worker > Triggers > Custom Domains).
-          DOMAIN_RESP=$(curl -s --max-time 15 \
-            -X POST \
-            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/domains" \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d '{"hostname":"zudo-css-wisdom.takazudomodular.com","service":"zudo-css-wisdom","environment":"production","zone_name":"takazudomodular.com"}')
-
-          DOMAIN_SUCCESS=$(echo "$DOMAIN_RESP" | jq -r '.success // false')
-          DOMAIN_ERR_CODES=$(echo "$DOMAIN_RESP" | jq -r '[.errors[]?.code] | join(",")' 2>/dev/null || echo "")
-
-          if [ "$DOMAIN_SUCCESS" = "true" ]; then
-            echo "Custom domain zudo-css-wisdom.takazudomodular.com attached."
-          else
-            # Code 100116 = hostname already assigned to this worker (idempotent)
-            # Code 100122 = domain already exists on worker
-            if echo "$DOMAIN_ERR_CODES" | grep -qE '(^|,)(100116|100122)(,|$)'; then
-              echo "Custom domain already attached (idempotent, ok). codes=${DOMAIN_ERR_CODES}"
-            else
-              echo "::warning::Custom domain attach failed (may need Zone:Edit on takazudomodular.com, or attach manually in CF dashboard). codes=${DOMAIN_ERR_CODES} resp=${DOMAIN_RESP}"
-            fi
-          fi
 
   # ---------------------------------------------------------------------------
   # Job 4: Send IFTTT notification with deploy status

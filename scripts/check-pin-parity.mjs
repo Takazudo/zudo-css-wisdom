@@ -47,8 +47,7 @@ const ZFB_PACKAGES = [
 ];
 
 // A bare semver only — no `^`/`~`/`>=`/other range operators. The zfb group's
-// whole point is an EXACT pin: zfb's wrangler-version gate (check-wrangler-pin.mjs)
-// assumes a single resolved version, and a range would let `pnpm install` drift the
+// whole point is an EXACT pin: a range would let `pnpm install` drift the
 // four packages apart even though their package.json specifiers still compare equal.
 const EXACT_VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 

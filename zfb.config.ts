@@ -18,7 +18,7 @@ export default defineConfig(
     siteName: "zudo-css-wisdom",
     siteDescription: "Pragmatic CSS knowledge for AI",
     githubUrl: "https://github.com/Takazudo/zudo-css-wisdom",
-    // siteUrl host MUST match the wrangler.toml custom-domain route.
+    // siteUrl host MUST match the production custom domain in cloudflare.config.ts.
     siteUrl: "https://zudo-css-wisdom.takazudomodular.com",
     metaTags: {
       description: true,

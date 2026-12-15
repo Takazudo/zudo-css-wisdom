@@ -2,7 +2,7 @@
 
 > **Who runs this:** Takazudo (Cloudflare account access required only for the manual fallbacks).
 > **Code merge:** Independent of these steps. The code PR can merge at any time.
-> **This project automates the cutover in CI.** `main-deploy.yml` enables the workers.dev subdomain **and** attaches the custom domain via the Cloudflare API on every push to `main` (steps 1–2 below). That cutover step is `continue-on-error: true` — on a scope/auth problem it emits a `::warning::` and the deploy job still goes **green**. The only way the deploy job goes **RED** is if `wrangler deploy` itself fails because the token lacks **Workers: Edit** (step 0). The steps below are the residual prerequisites and manual fallbacks; in the happy path, merging to `main` is all that's needed. The old Cloudflare Pages project (`zudo-css`) keeps serving its last build until decommissioned (step 4).
+> **This project applies workers.dev and the custom domain from `cloudflare.config.ts`.** `main-deploy.yml` packages the build and runs `cf deploy --prebuilt --mode production`. `workersDev`, `previewUrls`, and the production `domains` list live in that config; `cf deploy` applies them. The old post-deploy POST to `/accounts/{id}/workers/domains` was removed — it failed with Cloudflare error 10405 and duplicated what `cf deploy` already does. The deploy job goes **RED** if `cf deploy` itself fails because the token lacks **Workers: Edit** (step 0). The steps below are the residual prerequisites and manual fallbacks; in the happy path, merging to `main` is all that's needed. The old Cloudflare Pages project (`zudo-css`) keeps serving its last build until decommissioned (step 4).
 
 ---
 
@@ -10,7 +10,7 @@
 
 > **PRE-MERGE HUMAN ACTION — do this BEFORE (or at the moment of) merging the root PR.**
 
-The moment the root PR merges to `main`, `main-deploy.yml` triggers automatically and runs `wrangler deploy`. That command requires **Workers: Edit** scope. If the token still has only **Pages: Edit** scope, the deploy job immediately red-fails with an authorization error.
+The moment a PR merges to `main`, `main-deploy.yml` triggers automatically and runs `cf deploy`. That command requires **Workers: Edit** scope. If the token still has only **Pages: Edit** scope, the deploy job immediately red-fails with an authorization error.
 
 **What to do:**
 
@@ -28,17 +28,17 @@ Both `main-deploy.yml` and `pr-checks.yml` carry this comment as a reminder:
 # CLOUDFLARE_API_TOKEN requires Workers: Edit scope (NOT Pages: Edit)
 ```
 
-(`wrangler deploy` itself only needs **Workers: Edit**. The custom-domain attach in step 2 additionally needs **Zone: Edit** on `takazudomodular.com` — but that step warns rather than fails, so the deploy stays green without it.)
+(`cf deploy` needs **Workers: Edit**. Attaching the custom domain from `cloudflare.config.ts` additionally needs **Zone: Edit** on `takazudomodular.com`. Without Zone: Edit, `cf deploy` can fail the job instead of warning.)
 
 ---
 
 ## Step 1 — One-time worker subdomain bootstrap
 
-> **CI-AUTOMATED** — the `main-deploy.yml` cutover step runs this after `wrangler deploy` succeeds on the first merge to `main`. Documented here for transparency and manual fallback.
+> **Applied by `cf deploy`** via `workersDev: true` in `cloudflare.config.ts`. Documented here for transparency and manual fallback.
 
-`wrangler deploy` uploads the worker bundle and sets `workers_dev = true` (from `wrangler.toml`), but the **account-level workers.dev subdomain flag** for a brand-new worker is off until explicitly enabled. Until enabled:
+`cf deploy` uploads the worker and sets the workers.dev subdomain from `cloudflare.config.ts`. The **account-level workers.dev subdomain flag** for a brand-new worker is off until explicitly enabled. Until enabled:
 
-- `wrangler deploy` succeeds (the bundle is uploaded)
+- `cf deploy` succeeds (the bundle is uploaded)
 - Requests to `zudo-css-wisdom.takazudo.workers.dev` return **Cloudflare error 1042** ("preview URLs disabled / subdomain not enabled")
 - PR preview URLs in the format `https://pr-<N>-zudo-css-wisdom.takazudo.workers.dev` also return 1042
 
@@ -46,7 +46,7 @@ Both `main-deploy.yml` and `pr-checks.yml` carry this comment as a reminder:
 
 ```bash
 # CLOUDFLARE_ACCOUNT_ID — from the CF dashboard / GitHub secret (not committed to the repo)
-# Worker script name (from wrangler.toml `name`): zudo-css-wisdom
+# Worker script name (from cloudflare.config.ts `name`): zudo-css-wisdom
 
 curl -s -X POST \
   "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/zudo-css-wisdom/subdomain" \
@@ -72,14 +72,12 @@ After this, both the production workers.dev URL and PR preview alias URLs will r
 
 ## Step 2 — Attach the custom domain
 
-> **CI-AUTOMATED** — the `main-deploy.yml` cutover step runs this after `wrangler deploy` succeeds on the first merge to `main`. Documented here for transparency and manual fallback.
+> **Applied by `cf deploy`** via `domains` in `cloudflare.config.ts` (production mode only). Documented here for transparency and manual fallback.
 
-The `wrangler.toml` already declares:
+`cloudflare.config.ts` declares:
 
-```toml
-[[routes]]
-pattern = "zudo-css-wisdom.takazudomodular.com"
-custom_domain = true
+```typescript
+domains: mode === "production" ? ["zudo-css-wisdom.takazudomodular.com"] : [],
 ```
 
 And `zfb.config.ts` sets:
@@ -88,7 +86,7 @@ And `zfb.config.ts` sets:
 siteUrl: "https://zudo-css-wisdom.takazudomodular.com"
 ```
 
-The domain host in `wrangler.toml` **must** match `settings.siteUrl`'s host — it does.
+The domain host in `cloudflare.config.ts` **must** match `siteUrl`'s host — it does.
 
 **Attach the custom domain via the Cloudflare Dashboard (manual fallback):**
 
@@ -156,18 +154,18 @@ Redeploy the Pages project, then submit the old Pages URL for removal from Googl
 
 | Condition | Behavior |
 |---|---|
-| Token lacks **Workers: Edit** | `wrangler deploy` fails → `main-deploy` deploy job **RED**. The automated cutover never runs. Fix the token (step 0) and re-run. |
-| Token has Workers: Edit but **not Zone: Edit** | Deploy job **green**. `wrangler deploy` + the subdomain enable succeed; the custom-domain attach emits a `::warning::` in the Cutover step. Attach the domain once via the dashboard/API (step 2). |
-| Subdomain enable not yet effective | `*.workers.dev` URLs return error 1042 until enabled. PR preview comment says "preview pending". The Cutover step enables it automatically on the next deploy. |
+| Token lacks **Workers: Edit** | `cf deploy` fails → `main-deploy` deploy job **RED**. Fix the token (step 0) and re-run. |
+| Token has Workers: Edit but **not Zone: Edit** | `cf deploy` may fail while attaching the custom domain from `cloudflare.config.ts`. Attach the domain once via the dashboard/API (step 2), or add Zone: Edit and re-run. |
+| Subdomain enable not yet effective | `*.workers.dev` URLs return error 1042 until `workersDev` is applied. PR preview comment says "preview pending". The next `cf deploy` sets it from `cloudflare.config.ts`. |
 | Custom domain not yet attached | `zudo-css-wisdom.takazudomodular.com` returns 404/connection refused. Old Pages site still serving. |
-| Token has Workers: Edit + Zone: Edit | Cutover fully automated. New Workers site live at the custom domain + workers.dev after the first `main` deploy. Old Pages site can be decommissioned (step 4). |
+| Token has Workers: Edit + Zone: Edit | `cf deploy` applies workers.dev and the custom domain. New Workers site live at the custom domain + workers.dev after the `main` deploy. Old Pages site can be decommissioned (step 4). |
 
 ---
 
 ## Summary Checklist
 
 - [ ] **BEFORE/AT MERGE** — Re-scope `CLOUDFLARE_API_TOKEN` to Workers: Edit + Zone: Edit (step 0)
-- [ ] Run post-merge: Enable workers.dev subdomain via API (step 1 — CI-automated)
-- [ ] Attach custom domain `zudo-css-wisdom.takazudomodular.com` (step 2 — CI-automated)
+- [ ] Run post-merge: Enable workers.dev subdomain (step 1 — `cf deploy` via `workersDev`)
+- [ ] Attach custom domain `zudo-css-wisdom.takazudomodular.com` (step 2 — `cf deploy` via `domains`)
 - [ ] Verify production and PR preview routes (step 3)
 - [ ] Decommission old `zudo-css` Pages project (step 4)
