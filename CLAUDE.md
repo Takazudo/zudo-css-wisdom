@@ -6,7 +6,7 @@ CSS best practices documentation site, built with zudo-doc (zfb stack, MDX, zudo
 
 ## Commands
 
-Package manager: **pnpm** (Node.js 26, >=26.13.1).
+Package manager: **pnpm** (Node.js 26, >=26.15.0).
 
 ```bash
 pnpm dev              # Dev server → http://localhost:8811/
@@ -203,7 +203,7 @@ Adding a new header nav item requires editing `zfb.config.ts`.
 
 ## Design Token System
 
-Theming follows the zudo-doc 17 scaffold default. `themePack` is omitted in `zfb.config.ts`, which resolves to **Graphite** (`@takazudo/zudo-doc@^17.0.1`). The slug `default` is an alias for Graphite; Classic is `themePack: "classic"`. This repo does not configure a custom palette, color scheme, or `themePacks` list; tokens ship from `@takazudo/zudo-doc/theme.css` plus the Graphite pack stylesheet. See the `zfb.config.ts` file-header comment for why the earlier custom color schemes + webfonts were dropped.
+Theming follows the zudo-doc scaffold default. `themePack` is omitted in `zfb.config.ts`, which resolves to **Graphite** (`@takazudo/zudo-doc@^19.1.1`). The slug `default` is an alias for Graphite; Classic is `themePack: "classic"`. This repo does not configure a custom palette, color scheme, or `themePacks` list; tokens ship from `@takazudo/zudo-doc/theme.css` plus the Graphite pack stylesheet. See the `zfb.config.ts` file-header comment for why the earlier custom color schemes + webfonts were dropped.
 
 ### Color Rules
 

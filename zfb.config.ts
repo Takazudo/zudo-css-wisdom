@@ -6,7 +6,7 @@ import { defaultTranslations } from "@takazudo/zudo-doc/i18n-defaults";
 // merges these fields over the package defaults, so only NON-default values are
 // set here. Nested objects (metaTags / footer / bodyFootUtilArea) replace the
 // default wholesale, so each is given in full. Theme pack follows the zudo-doc
-// 17 scaffold: `themePack` is omitted, which resolves to Graphite (the default
+// scaffold: `themePack` is omitted, which resolves to Graphite (the default
 // pack; the slug `default` is only an alias for it). Classic is
 // `themePack: "classic"`. Do not set `themePacks` to both `default` and
 // `graphite` — that pair fails the build as a duplicate. Custom color schemes
