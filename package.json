@@ -29,12 +29,12 @@
     "setup:doc-skill:both": "node scripts/generate-css-wisdom.js && bash scripts/setup-doc-skill.sh --target both"
   },
   "dependencies": {
-    "@takazudo/zfb": "9.0.3",
-    "@takazudo/zfb-adapter-cloudflare": "9.0.3",
-    "@takazudo/zfb-md-wasm": "9.0.3",
-    "@takazudo/zfb-runtime": "9.0.3",
-    "@takazudo/zudo-doc": "^17.0.1",
-    "@takazudo/zudo-doc-history-server": "^17.0.1",
+    "@takazudo/zfb": "10.0.1",
+    "@takazudo/zfb-adapter-cloudflare": "10.0.1",
+    "@takazudo/zfb-md-wasm": "10.0.1",
+    "@takazudo/zfb-runtime": "10.0.1",
+    "@takazudo/zudo-doc": "^19.1.1",
+    "@takazudo/zudo-doc-history-server": "^19.1.1",
     "diff": "^8.0.3",
     "katex": "^0.19.0",
     "minisearch": "^7.2.0",
@@ -48,6 +48,6 @@
     "typescript": "^5.9.0"
   },
   "engines": {
-    "node": ">=26.13.1"
+    "node": ">=26.15.0"
   }
 }
