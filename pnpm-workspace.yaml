@@ -12,3 +12,6 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@takazudo/*'
   - create-zudo-doc
+
+trustPolicyExclude:
+  - '@takazudo/*'
